@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Calculadora de Arcas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: formulário curto como o da calculadora original, uma coluna */
+:root{--bg:#f6f5f9;--fg:#201a30;--line:#cfc9dd;--field:#fff;--acc:#5b2ea6;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17131f;--fg:#eeeaf7;--line:#40374f;--field:#221c2e;--acc:#bd97ff;--on:#1a102c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17131f;--fg:#eeeaf7;--line:#40374f;--field:#221c2e;--acc:#bd97ff;--on:#1a102c;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:21px;text-align:center;margin:0 0 14px}
+.l{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}
+.box{border-top:1px solid var(--line);padding:10px 0}
+.m{display:flex;gap:6px}.m>*{flex:1}
+input,select{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px;min-width:0;width:100%;box-sizing:border-box;text-align:center}
+.l>input,.l>select{width:110px}
+.c{display:flex;gap:18px;margin-top:8px}.c input{width:17px;height:17px;vertical-align:-3px}
+button{width:100%;font:700 16px system-ui,sans-serif;background:var(--acc);color:var(--on);border:0;border-radius:8px;padding:13px;margin-top:6px;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:center}
+</style>
+<main>
+<h1>Calculadora de Arcas</h1>
+<div class="l"><label for="meta">Medalhas necessárias para a troca</label><input id="meta" type="number" inputmode="numeric"></div>
+<div>Medalhas que vêm em cada Spawn x10</div><div id="bonus" style="margin:4px 0 8px"></div>
+<div class="l"><label for="qtd">Quantidade de arcas</label><select id="qtd"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+<div id="arcas"></div>
+<button id="calc">Calcular</button>
+<div id="res" aria-live="polite"></div>
+</main>
+<script>
+const md=(a,b)=>({t:'a',a,b,mon:true,eq:false});
+let S={meta:12000,qtd:5,bonus:{t:'a',a:100,b:400},arcas:[md(300,700),md(200,400),md(300,500),md(400,600),md(500,700),md(600,800)]};
+
+try{const x=JSON.parse(localStorage.getItem('arcas3'));if(x&&x.arcas){if(x.bonus.t==='f'&&!x.bonus.a)x.bonus=S.bonus;S=x}}catch(e){}
+const $=i=>document.getElementById(i);
+const save=()=>{try{localStorage.setItem('arcas3',JSON.stringify(S))}catch(e){}$('res').textContent=''};
+function campo(o,k,id,rot){const i=document.createElement('input');i.type='number';i.inputMode='numeric';i.id=id;i.value=o[k];i.setAttribute('aria-label',rot);i.oninput=()=>{o[k]=Math.max(0,+i.value||0);save()};return i}
+function medalhas(o,id){const d=document.createElement('div');d.className='m';
+ const s=document.createElement('select');s.id=id+'t';s.setAttribute('aria-label','Tipo de medalha');
+ s.innerHTML='<option value="n">sem medalha</option><option value="f">só um valor</option><option value="a">até</option><option value="o">ou</option>';s.value=o.t;
+ s.onchange=()=>{o.t=s.value;if((o.t==='a'||o.t==='o')&&o.b<o.a)o.b=o.a;save();draw()};
+ if(o.t==='n'){d.append(s);return d}
+ d.append(campo(o,'a',id+'a','Medalhas'),s);if(o.t!=='f')d.append(campo(o,'b',id+'b','Segundo valor'));return d}
+function draw(){
+ for(const k of ['meta','qtd'])$(k).value=S[k];
+ S.bonus.t='a';
+ const de=document.createElement('span');de.textContent='até';de.style.cssText='flex:0;align-self:center';
+ $('bonus').className='m';$('bonus').replaceChildren(campo(S.bonus,'a','bna','De'),de,campo(S.bonus,'b','bnb','Até'));
+ $('arcas').replaceChildren(...S.arcas.slice(0,S.qtd).map((o,i)=>{
+  const d=document.createElement('div');d.className='box';
+  d.append(i?'Arca '+(i+1):'Arca 1 (Grande Prêmio / Jackpot)',medalhas(o,'x'+i));
+  {const c=document.createElement('div');c.className='c';
+   for(const [k,n] of [['mon',i?'Monstro':'Monstro ou pergaminho'],['eq','Equipamento']]){const l=document.createElement('label'),x=document.createElement('input');x.type='checkbox';x.id=k+i;x.checked=o[k];x.onchange=()=>{o[k]=x.checked;save()};l.append(x,' '+n);c.append(l)}
+   d.append(c)}
+  return d}));
+}
+for(const k of ['meta','qtd'])$(k).oninput=()=>{S[k]=Math.max(0,+$(k).value||0);save();if(k==='qtd')draw()};
+//CORE
+function valores(o,passo){if(o.t==='n')return[0];if(o.t==='f')return[o.a];if(o.t==='o')return[o.a,o.b].sort((x,y)=>x-y);const v=[];for(let x=o.a;x<=o.b&&v.length<500;x+=passo)v.push(x);return v}
+function pesos(v,k){const n=v.length;return v.map((x,i)=>[x,Math.pow((i+1)/n,1/k)-Math.pow(i/n,1/k)])}
+function calcular(S){
+ const g=(a,b)=>b?g(b,a%b):a,n=S.qtd,need=Math.round(S.meta);
+ if(!need)return{erro:'Informe as medalhas desejadas.'};
+ const listas=[];
+ for(let i=0;i<n;i++){const o=S.arcas[i],v=valores(o,100);if(!v.length)return{erro:'Na arca '+(i+1)+', o segundo valor precisa ser maior que o primeiro.'};
+  const extra=(o.mon?1:0)+(o.eq?1:0), pm=o.t==='n'?1:v.length/(v.length+extra);
+  const l=pesos(v,3).map(([x,p])=>[x,p*pm]);if(pm<1)l.push([0,1-pm]);listas.push(l)}
+ const bv=valores(S.bonus,10);if(!bv.length)return{erro:'Revise as medalhas por Spawn.'};
+ const bl=pesos(bv,3);
+ let unit=need;for(const l of [...listas,bl])for(const[x]of l)unit=g(unit,Math.round(x));
+ const T=need/unit;if(T>3000)return{erro:'Use valores terminados em zero.'};
+ const conv=(d,l)=>{const m=new Map();for(const[a,p]of d)for(const[x,q]of l){const k=Math.min(T,a+Math.round(x)/unit);m.set(k,(m.get(k)||0)+p*q)}return[...m]};
+ const M=1<<n,tr=[],base=[[0,1]],bu=bl.map(([x,p])=>[Math.round(x)/unit,p]);
+ for(let m=0;m<M;m++)for(let d=0;d<2;d++){
+  const free=[];for(let i=0;i<n;i++)if(!(m>>i&1))free.push(i);
+  let picks=[];if(d&&free.length>1){for(let x=0;x<free.length;x++)for(let y=x+1;y<free.length;y++)picks.push([free[x],free[y]])}else picks=free.map(i=>[i]);
+  tr.push(picks.map(pk=>{let dist=base,nm=m,j=0;for(const i of pk){dist=conv(dist,listas[i]);nm|=1<<i;if(!i)j=1}if(j||nm===M-1)nm=0;return{to:nm*2+j,p:1/picks.length,dist}}))}
+ let cur=new Float64Array(M*2*T),done=0;cur[0]=1;const curve=[];
+ for(let s=1;s<=400&&done<0.999999;s++){const nx=new Float64Array(M*2*T),com=new Float64Array(M*2*T);
+  for(let st=0;st<M*2;st++)for(let u=0;u<T;u++){const pr=cur[st*T+u];if(pr<1e-12)continue;for(const[v,q]of bu){if(u+v>=T)done+=pr*q;else com[st*T+u+v]+=pr*q}}
+  for(let st=0;st<M*2;st++)for(let u=0;u<T;u++){const pr=com[st*T+u];if(pr<1e-12)continue;
+   for(const t of tr[st]){const to=s===1?t.to|1:t.to;for(const[v,q]of t.dist){const k=u+v,x=pr*t.p*q;if(k>=T)done+=x;else nx[to*T+k]+=x}}}
+  cur=nx;curve.push(Math.min(1,done))}
+ return{curve}}
+//FIM
+const gemas=n=>15+(n-1)*30;
+function resumo(c){let media=0,ant=0;c.forEach((v,i)=>{media+=(v-ant)*gemas(i+1);ant=v});
+ const q=p=>{const k=c.findIndex(v=>v>=p);return gemas((k<0?c.length-1:k)+1)};
+ return{media:Math.round(media/ant),mediana:q(.5),melhor:q(1e-5),pior:q(1-1e-5),q}}
+$('calc').onclick=()=>{$('res').textContent='Calculando...';setTimeout(()=>{
+ const r=calcular(S);if(r.erro){$('res').textContent=r.erro;return}
+ if(r.curve[r.curve.length-1]<0.99){$('res').textContent='Com esses valores, a troca passa de 400 Spawns.';return}
+ const x=resumo(r.curve),el=(t,s)=>{const e=document.createElement(t);e.textContent=s;return e};
+ const topo=el('div','');topo.className='box';topo.style.textAlign='center';
+ for(const[n,v]of [['Média',x.media],['Mediana',x.mediana],['Maior sorte',x.melhor],['Menor sorte',x.pior]]){const l=el('div','');l.append(el('b',n+': '),v+' gemas');topo.append(l)}
+ const t=el('table','');t.innerHTML='<tr><th>Sua sorte</th><th>Gemas</th></tr>';
+ for(const[p,n]of [[.05,'Muita sorte'],[.25,'Boa sorte'],[.5,'Sorte normal'],[.75,'Pouca sorte'],[.95,'Muito azar']]){const tr=t.insertRow();tr.insertCell().textContent=n;tr.insertCell().textContent=x.q(p)}
+ const f=r.curve.map((v,i)=>[gemas(i+1),v-(r.curve[i-1]||0)]).filter(a=>a[1]>=.001),max=Math.max(...f.map(a=>a[1]));
+ const g=el('div','');g.style.marginTop='14px';g.append(el('b','Frequência por gasto em gemas'));
+ for(const[gm,p]of f){const l=el('div','');l.style.cssText='display:flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums';
+  const a=el('span',gm);a.style.width='40px';const b=el('span','');b.style.cssText='height:10px;background:var(--acc);width:'+(p/max*65)+'%';l.append(a,b,el('small',(p*100).toFixed(1).replace('.',',')+'%'));g.append(l)}
+ $('res').replaceChildren(topo,t,g)},30)};
+draw();
+</script>
+
+</body>
+</html>
